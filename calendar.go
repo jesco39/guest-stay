@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"cloud.google.com/go/auth/credentials"
 	"google.golang.org/api/calendar/v3"
 	"google.golang.org/api/option"
 )
@@ -174,7 +175,14 @@ func classifyEvent(titleLower string) eventEffect {
 
 func initCalendarService(credentialsFile string) (*calendar.Service, error) {
 	ctx := context.Background()
-	srv, err := calendar.NewService(ctx, option.WithCredentialsFile(credentialsFile))
+	// google.golang.org/api's new-auth adapter discards CredentialsType in
+	// GetAuthCredentialsFile(), so validate the service_account type explicitly.
+	if _, err := credentials.NewCredentialsFromFile(credentials.ServiceAccount, credentialsFile, &credentials.DetectOptions{
+		Scopes: []string{calendar.CalendarScope},
+	}); err != nil {
+		return nil, err
+	}
+	srv, err := calendar.NewService(ctx, option.WithAuthCredentialsFile(option.ServiceAccount, credentialsFile))
 	if err != nil {
 		return nil, err
 	}

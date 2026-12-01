@@ -13,7 +13,7 @@ A self-hosted guest house booking system built with Go. Guests authenticate with
 
 ## Requirements
 
-- Go 1.26+
+- Go 1.27.4+
 
 ## Setup
 
