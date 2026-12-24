@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly, so new vulnerabilities are caught even when nothing changes.
+  schedule:
+    - cron: "17 13 * * 1"
 
 permissions:
   contents: read
