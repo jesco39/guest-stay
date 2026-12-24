@@ -1,6 +1,37 @@
 # guest-stay — agent notes
 
-Quick reference for working on this project with an AI assistant. For architecture and file-by-file descriptions, see the top-level `CLAUDE.md`.
+Quick reference for AI assistants.
+
+A guest house booking management system for sharing a property with friends and family. Guests authenticate with a shared password, select dates from an interactive calendar, and submit booking requests. Admins approve or deny requests from a dashboard.
+
+## Build & Run
+
+```bash
+go build -o guest-stay .
+./guest-stay
+```
+
+Listens on `http://localhost:8080`. Requires a `.env` file with at minimum `GUEST_PASSWORD`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`.
+
+## Architecture
+
+| File | Purpose |
+|------|---------|
+| **main.go** | Server entry point; initializes DB, templates, Google Calendar service; defines HTTP routes; starts server on port 8080 |
+| **handlers.go** | Guest-facing handlers: login, calendar view, booking form, confirmation, status lookup |
+| **admin.go** | Admin handlers: login, dashboard, approve/deny booking actions |
+| **middleware.go** | Auth middleware: `requireGuest()` and `requireAdmin()` route guards via session validation |
+| **auth.go** | Session management: token creation/validation in SQLite, 24hr session cookies |
+| **db.go** | SQLite schema and queries for `bookings` and `sessions` tables |
+| **calendar.go** | Google Calendar integration: fetches blocked dates (5-min cache), adds approved bookings as events |
+| **email.go** | SMTP notifications to admins (new booking) and guests (approval/denial); gracefully degrades if SMTP not configured |
+| **config.go** | Loads environment variables from `.env`; validates required credentials |
+
+## Key Dependencies
+
+- **SQLite**: `modernc.org/sqlite` (no CGO required)
+- **Google Calendar API**: `google.golang.org/api` (optional — app works without it)
+- **SMTP**: Standard library `net/smtp` (optional)
 
 ## Life calendar conventions
 
