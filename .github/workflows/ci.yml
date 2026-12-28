@@ -7,6 +7,8 @@ on:
   # Weekly, so new vulnerabilities are caught even when nothing changes.
   schedule:
     - cron: "17 13 * * 1"
+  # Adds a button to run this by hand, since GitHub can delay or skip scheduled runs.
+  workflow_dispatch:
 
 permissions:
   contents: read
