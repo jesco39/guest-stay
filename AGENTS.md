@@ -60,6 +60,17 @@ Timed (non-all-day) events are ignored entirely.
 
 ## Deploy
 
+### Automatic deploy (GitHub Actions + GCP OIDC)
+
+Merging to `main` automatically deploys `guest-stay` to `dunnage` via the `deploy` job in `.github/workflows/ci.yml` once the `build` job passes. It can also be triggered manually from the Actions tab via `workflow_dispatch` on `main`.
+
+- **Authentication:** GCP Workload Identity Federation (OIDC) — **zero GitHub secrets** are stored.
+- **Scope:** The `github-actions` WIF pool/provider is owner-scoped (`jesco39`) so sibling apps (`nhl-stats`, `cask`, `whisky`) can reuse it, while the `guest-stay-deployer` SA binding is strictly restricted to `jesco39/guest-stay` on `refs/heads/main`. Instance metadata write permissions (`guestStayDeployerInstance`) are bound only on `dunnage`, and project-level permissions (`guestStayDeployer`) are limited to read-only metadata and `compute.zoneOperations.get` polling.
+- **Binary & assets:** Cross-compiles `GOOS=linux GOARCH=amd64 go build -ldflags "-X main.Version=${GITHUB_SHA::7}"`, stages the binary, `templates/`, and `static/` in `~/guest-stay-staging/` (avoiding `/tmp` collisions with manual `./deploy.sh` and required because `guest-stay` loads templates and static files from disk rather than `//go:embed`), atomically installs the binary and replaces `templates/` and `static/` with `guest-stay:guest-stay` ownership (preserving `guest-stay.db`, `.env`, and `credentials.json`), restarts `guest-stay`, and runs a health check against `https://guest-stay.jesco39.com/` (following redirects).
+- **One-time GCP setup:** Run `bash deploy/setup-oidc.sh` (idempotent). Do **not** enable `enable-oslogin=TRUE` on `dunnage` without migrating existing local SSH keys used by `nhl-stats`, `cask`, `whisky`, and `guest-stay` (accepted trade-off: metadata-based SSH grants `guest-stay-deploy` membership in `google-sudoers` on `dunnage`).
+
+### Manual deploy (fallback)
+
 ```bash
 ./deploy.sh https://guest-stay.jesco39.com
 ```
