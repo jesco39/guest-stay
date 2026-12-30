@@ -86,3 +86,10 @@ The server starts on `http://localhost:8080` (override with `PORT` env var).
 | `config.go` | `.env` file loading and validation |
 | `templates/` | Go HTML templates |
 | `static/` | CSS and JavaScript |
+
+## Deployment
+
+Merges to `main` automatically build and deploy to `dunnage` (`https://guest-stay.jesco39.com`) via GitHub Actions (`.github/workflows/ci.yml`) using GCP Workload Identity Federation (OIDC), with no secrets stored in GitHub. Templates and static assets are uploaded alongside the binary while preserving `guest-stay.db`, `.env`, and `credentials.json` on the VM. You can also trigger a deploy manually via `workflow_dispatch` on `main`.
+
+- One-time GCP WIF/IAM setup (idempotent): `bash deploy/setup-oidc.sh`
+- Manual deploy fallback: `./deploy.sh https://guest-stay.jesco39.com`

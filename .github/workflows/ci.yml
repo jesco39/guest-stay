@@ -47,3 +47,63 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
           govulncheck ./...
+
+  deploy:
+    needs: build
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-guest-stay
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build Linux binary
+        run: |
+          VERSION="${GITHUB_SHA::7}"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X main.Version=${VERSION}" -o guest-stay-linux .
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/62562760221/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: guest-stay-deployer@jesco39-com.iam.gserviceaccount.com
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Deploy binary and assets to dunnage
+        run: |
+          gcloud compute ssh --quiet \
+            --zone=us-central1-a \
+            --project=jesco39-com \
+            --ssh-key-expire-after=5m \
+            guest-stay-deploy@dunnage \
+            --command="sudo rm -rf ~/guest-stay-staging && mkdir -p ~/guest-stay-staging"
+
+          gcloud compute scp --quiet --recurse \
+            --zone=us-central1-a \
+            --project=jesco39-com \
+            --ssh-key-expire-after=5m \
+            guest-stay-linux templates static guest-stay-deploy@dunnage:guest-stay-staging/
+
+          gcloud compute ssh --quiet \
+            --zone=us-central1-a \
+            --project=jesco39-com \
+            --ssh-key-expire-after=5m \
+            guest-stay-deploy@dunnage \
+            --command="test -d ~/guest-stay-staging/templates && test -d ~/guest-stay-staging/static && sudo install -o guest-stay -g guest-stay -m 0755 ~/guest-stay-staging/guest-stay-linux /opt/guest-stay/guest-stay.new && sudo chown -R guest-stay:guest-stay ~/guest-stay-staging/templates ~/guest-stay-staging/static && sudo mv -f /opt/guest-stay/guest-stay.new /opt/guest-stay/guest-stay && sudo rm -rf /opt/guest-stay/templates.old /opt/guest-stay/static.old && if [ -d /opt/guest-stay/templates ]; then sudo mv /opt/guest-stay/templates /opt/guest-stay/templates.old; fi && sudo mv ~/guest-stay-staging/templates /opt/guest-stay/templates && if [ -d /opt/guest-stay/static ]; then sudo mv /opt/guest-stay/static /opt/guest-stay/static.old; fi && sudo mv ~/guest-stay-staging/static /opt/guest-stay/static && sudo rm -rf /opt/guest-stay/templates.old /opt/guest-stay/static.old ~/guest-stay-staging && sudo systemctl restart guest-stay && sudo systemctl is-active --quiet guest-stay"
+
+      - name: Health check
+        run: |
+          curl --fail --location --silent --show-error \
+            --retry 5 --retry-delay 2 --retry-connrefused \
+            https://guest-stay.jesco39.com/ > /dev/null
