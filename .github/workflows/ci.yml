@@ -87,7 +87,7 @@ jobs:
             --project=jesco39-com \
             --ssh-key-expire-after=5m \
             guest-stay-deploy@dunnage \
-            --command="rm -rf ~/guest-stay-staging && mkdir -p ~/guest-stay-staging"
+            --command="sudo rm -rf ~/guest-stay-staging && mkdir -p ~/guest-stay-staging"
 
           gcloud compute scp --quiet --recurse \
             --zone=us-central1-a \
