@@ -61,13 +61,7 @@ echo "==> Ensuring OIDC Provider '${PROVIDER_ID}'..."
 if gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" \
     --workload-identity-pool="$POOL_ID" \
     --location=global --project="$PROJECT_ID" >/dev/null 2>&1; then
-    gcloud iam workload-identity-pools providers update-oidc "$PROVIDER_ID" \
-        --workload-identity-pool="$POOL_ID" \
-        --location=global \
-        --project="$PROJECT_ID" \
-        --issuer-uri="https://token.actions.githubusercontent.com" \
-        --attribute-mapping="$ATTRIBUTE_MAPPING" \
-        --attribute-condition="$ATTRIBUTE_CONDITION"
+    echo "    Provider '${PROVIDER_ID}' already exists; skipping update to avoid mutating shared provider."
 else
     gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
         --workload-identity-pool="$POOL_ID" \

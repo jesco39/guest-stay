@@ -69,7 +69,7 @@ jobs:
       - name: Build Linux binary
         run: |
           VERSION="${GITHUB_SHA::7}"
-          GOOS=linux GOARCH=amd64 go build -ldflags "-X main.Version=${VERSION}" -o guest-stay-linux .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X main.Version=${VERSION}" -o guest-stay-linux .
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
@@ -100,7 +100,7 @@ jobs:
             --project=jesco39-com \
             --ssh-key-expire-after=5m \
             guest-stay-deploy@dunnage \
-            --command="sudo install -o guest-stay -g guest-stay -m 0755 ~/guest-stay-staging/guest-stay-linux /opt/guest-stay/guest-stay && sudo rm -rf /opt/guest-stay/templates /opt/guest-stay/static && sudo mv ~/guest-stay-staging/templates /opt/guest-stay/templates && sudo mv ~/guest-stay-staging/static /opt/guest-stay/static && sudo chown -R guest-stay:guest-stay /opt/guest-stay/templates /opt/guest-stay/static && rm -rf ~/guest-stay-staging && sudo systemctl restart guest-stay && sudo systemctl is-active --quiet guest-stay"
+            --command="test -d ~/guest-stay-staging/templates && test -d ~/guest-stay-staging/static && sudo install -o guest-stay -g guest-stay -m 0755 ~/guest-stay-staging/guest-stay-linux /opt/guest-stay/guest-stay.new && sudo chown -R guest-stay:guest-stay ~/guest-stay-staging/templates ~/guest-stay-staging/static && sudo mv -f /opt/guest-stay/guest-stay.new /opt/guest-stay/guest-stay && sudo rm -rf /opt/guest-stay/templates.old /opt/guest-stay/static.old && if [ -d /opt/guest-stay/templates ]; then sudo mv /opt/guest-stay/templates /opt/guest-stay/templates.old; fi && sudo mv ~/guest-stay-staging/templates /opt/guest-stay/templates && if [ -d /opt/guest-stay/static ]; then sudo mv /opt/guest-stay/static /opt/guest-stay/static.old; fi && sudo mv ~/guest-stay-staging/static /opt/guest-stay/static && sudo rm -rf /opt/guest-stay/templates.old /opt/guest-stay/static.old ~/guest-stay-staging && sudo systemctl restart guest-stay && sudo systemctl is-active --quiet guest-stay"
 
       - name: Health check
         run: |
